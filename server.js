@@ -117,4 +117,78 @@ app.get("/splits.validate", (req, res) => {
 });
 
 const port = process.env.PORT || 3000;
+// Simple live dashboard
+app.get("/", (req, res) => {
+  res.type("html").send(`
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Wallet Outlook</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; }
+    h1 { margin: 0 0 6px; }
+    .meta { margin: 0 0 18px; }
+    table { border-collapse: collapse; width: 100%; max-width: 1100px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: #f5f5f5; }
+    .ok { color: #0a7a2f; font-weight: 700; }
+    .bad { color: #b00020; font-weight: 700; }
+    .small { font-size: 12px; opacity: .75; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <h1>Live Wallet Outlook</h1>
+  <div class="meta">
+    Total: <span id="total">...</span>%
+    <span id="status"></span>
+    <div class="small">Auto-refresh every 5 seconds</div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Label</th>
+        <th>Wallet</th>
+        <th>Percent</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    async function load() {
+      const r = await fetch('/splits');
+      const data = await r.json();
+
+      document.getElementById('total').textContent =
+        (Math.round(data.totalPercent * 1000) / 1000).toString();
+
+      const ok = Math.abs(data.totalPercent - 100) < 0.0001;
+      const status = document.getElementById('status');
+      status.textContent = ok ? '✓ OK' : '✗ Not 100%';
+      status.className = ok ? 'ok' : 'bad';
+
+      const rows = document.getElementById('rows');
+      rows.innerHTML = '';
+      for (const item of data.items) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = \`
+          <td>\${item.label}</td>
+          <td><code>\${item.wallet}</code></td>
+          <td>\${item.percent}</td>
+        \`;
+        rows.appendChild(tr);
+      }
+    }
+
+    load();
+    setInterval(load, 5000);
+  </script>
+</body>
+</html>
+  `);
+});
 app.listen(port, () => console.log(`Trial server running on port ${port}`));
